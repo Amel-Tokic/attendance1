@@ -8,5 +8,4 @@ data class StudentDto(
     val name: String,
     val index: String,
     val year: Int,
-    val photoUrl: String
-)
+    val photoUrl: String? = null)

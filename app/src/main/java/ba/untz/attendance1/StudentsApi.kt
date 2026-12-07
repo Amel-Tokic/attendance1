@@ -8,7 +8,7 @@ import retrofit2.http.GET
 
 // Putanja do fajla, relativno na BASE_URL. U Dijelu 5 mijenjate samo ovo.
 const val STUDENTS_PATH = "api/students.json"
-
+val json = Json { ignoreUnknownKeys = true }
 interface StudentsApi {
     @GET(STUDENTS_PATH)
     suspend fun getStudents(): List<StudentDto>
