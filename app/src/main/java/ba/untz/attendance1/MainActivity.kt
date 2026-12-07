@@ -62,6 +62,7 @@ import androidx.navigation3.ui.NavDisplay
 import kotlinx.serialization.Serializable
 import ba.untz.attendance1.ui.theme.Attendance1Theme
 import kotlin.math.roundToInt
+import androidx.compose.material3.OutlinedButton
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -152,12 +153,13 @@ fun LectureListScreen(
     onStudents: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+
     Column(
         modifier = modifier.padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(text = "RMAS · Lectures", style = MaterialTheme.typography.titleLarge)
-        Button(onClick = onStudents) {
+        OutlinedButton(onClick = onStudents) {
             Text(text = "Students")
         }
         lectures.forEach { lecture ->
@@ -177,10 +179,6 @@ fun LectureListScreen(
     }
 }
 
-@Composable
-fun StudentsRoute(modifier: Modifier = Modifier) {
-    Text(text = "Students")
-}
 
 @Composable
 fun AttendanceSummary(checkIns: List<CheckIn>, modifier: Modifier = Modifier) {
