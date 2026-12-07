@@ -1,9 +1,7 @@
 package ba.untz.attendance1
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,11 +13,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -28,7 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -36,77 +34,66 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import ba.untz.attendance1.ui.theme.Attendance1Theme
 import coil3.compose.AsyncImage
 
-// PREDVIDI (a): rotacija telefona -> "Loaded N students" se pojavi samo JEDNOM. ViewModel
-//   preživi rotaciju (vezan je za ekran u back stacku), pa se zahtjev ne šalje ponovo.
-// PREDVIDI (b): Back na listu predavanja -> ekran Students se skida sa back stacka, njegov
-//   ViewModel se čisti: "StudentsViewModel cleared". Kad opet otvorim Students pravi se NOVI
-//   ViewModel: "StudentsViewModel created" pa opet "Loaded N students", jer stari ne postoji.
-// PREDVIDI (c): Airplane mode -> kratko spinner, pa poruka "No internet or the server is not
-//   responding." i dugme Try again (UnknownHostException je IOException). Kad isključim
-//   Airplane mode i kliknem Try again, učita se lista.
+// Ruta sastavlja ViewModel od mreže i baze
 @Composable
 fun StudentsRoute(modifier: Modifier = Modifier) {
-    val viewModel: StudentsViewModel = viewModel { StudentsViewModel() }
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-
-    StudentsScreen(
-        state = state,
-        onRetry = viewModel::load,
-        modifier = modifier
-    )
+    val context = LocalContext.current.applicationContext   // ne Activity: ViewModel živi duže
+    val vm: StudentsViewModel = viewModel {
+        StudentsViewModel(
+            StudentsRepository(Network.api, AppDatabase.get(context).studentDao())
+        )
+    }
+    val state by vm.uiState.collectAsStateWithLifecycle()
+    StudentsScreen(state = state, onRefresh = vm::refresh, modifier = modifier)
 }
 
+// Stateless ekran
 @Composable
 fun StudentsScreen(
     state: StudentsUiState,
-    onRetry: () -> Unit,
+    onRefresh: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    when (state) {
-        StudentsUiState.Loading -> {
-            Box(
-                modifier = modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator()
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Students (${state.students.size})",
+                style = MaterialTheme.typography.titleLarge
+            )
+            TextButton(onClick = onRefresh, enabled = !state.refreshing) {
+                Text(text = "Refresh")
             }
         }
 
-        is StudentsUiState.Error -> {
-            Column(
-                modifier = modifier
-                    .fillMaxSize()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = state.message,
-                    style = MaterialTheme.typography.bodyLarge,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                Button(onClick = onRetry) {
-                    Text(text = "Try again")
-                }
-            }
+        if (state.refreshing) {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
 
-        is StudentsUiState.Success -> {
-            LazyColumn(
-                modifier = modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                item {
-                    Text(
-                        text = "Students (${state.students.size})",
-                        style = MaterialTheme.typography.titleLarge
-                    )
-                }
-                items(state.students, key = { it.id }) { student ->
-                    StudentRow(student = student)
-                }
+        state.error?.let { message ->
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(text = message, color = MaterialTheme.colorScheme.error)
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        if (state.students.isEmpty() && !state.refreshing) {
+            Text(text = "No saved students yet. Connect to the internet and tap Refresh.")
+        }
+
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(state.students, key = { it.id }) { student ->
+                StudentRow(student = student)
             }
         }
     }
@@ -120,10 +107,10 @@ fun StudentRow(student: StudentDto, modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             AsyncImage(
-                model = student.photoUrl,                          // link iz JSON-a
+                model = student.photoUrl,
                 contentDescription = student.name,
-                placeholder = ColorPainter(Color.LightGray),       // dok se slika preuzima
-                error = ColorPainter(Color(0xFFE57373)),           // ako slika ne stigne
+                placeholder = ColorPainter(Color.LightGray),
+                error = ColorPainter(Color(0xFFE57373)),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .size(56.dp)
@@ -144,38 +131,49 @@ fun StudentRow(student: StudentDto, modifier: Modifier = Modifier) {
     }
 }
 
-@Preview(name = "Students - Loading", showBackground = true)
+private val previewStudents = listOf(
+    StudentDto(1, "Amina Bajrektarević", "IB101", 2, null),
+    StudentDto(2, "Tarik Hodžić", "IB102", 2, null),
+    StudentDto(3, "Lejla Kovačević", "IB103", 1, null)
+)
+
+@Preview(name = "Students - with data", showBackground = true)
 @Composable
-fun StudentsLoadingPreview() {
+fun StudentsDataPreview() {
     Attendance1Theme {
-        StudentsScreen(state = StudentsUiState.Loading, onRetry = {})
+        StudentsScreen(state = StudentsUiState(students = previewStudents), onRefresh = {})
     }
 }
 
-@Preview(name = "Students - Success", showBackground = true)
+@Preview(name = "Students - refreshing", showBackground = true)
 @Composable
-fun StudentsSuccessPreview() {
+fun StudentsRefreshingPreview() {
     Attendance1Theme {
         StudentsScreen(
-            state = StudentsUiState.Success(
-                listOf(
-                    StudentDto(1, "Amina Bajrektarević", "IB101", 2, "https://example.com/a.png"),
-                    StudentDto(2, "Tarik Hodžić", "IB102", 2, "https://example.com/b.png"),
-                    StudentDto(3, "Lejla Kovačević", "IB103", 1, "https://example.com/c.png")
-                )
+            state = StudentsUiState(students = previewStudents, refreshing = true),
+            onRefresh = {}
+        )
+    }
+}
+
+@Preview(name = "Students - offline", showBackground = true)
+@Composable
+fun StudentsOfflinePreview() {
+    Attendance1Theme {
+        StudentsScreen(
+            state = StudentsUiState(
+                students = previewStudents,
+                error = "Offline. Showing saved students."
             ),
-            onRetry = {}
+            onRefresh = {}
         )
     }
 }
 
-@Preview(name = "Students - Error", showBackground = true)
+@Preview(name = "Students - empty", showBackground = true)
 @Composable
-fun StudentsErrorPreview() {
+fun StudentsEmptyPreview() {
     Attendance1Theme {
-        StudentsScreen(
-            state = StudentsUiState.Error("No internet or the server is not responding."),
-            onRetry = {}
-        )
+        StudentsScreen(state = StudentsUiState(), onRefresh = {})
     }
 }

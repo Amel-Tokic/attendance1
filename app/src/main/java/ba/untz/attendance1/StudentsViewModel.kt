@@ -1,63 +1,79 @@
 package ba.untz.attendance1
 
-// PREDVIDI (Lab 8, Dio 1): Airplane mode, potpuno zatvorim aplikaciju i opet otvorim Students.
-// Vidim poruku "No internet or the server is not responding." i dugme Try again, a listu NE.
-// Razlog: podaci iz API-ja se čuvaju samo u memoriji ViewModela. Kad se aplikacija zatvori,
-// ViewModel nestane, a bez interneta nema odakle da se učita ništa novo.
-
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
 import retrofit2.HttpException
 import java.io.IOException
 
-sealed interface StudentsUiState {
-    data object Loading : StudentsUiState
-    data class Success(val students: List<StudentDto>) : StudentsUiState
-    data class Error(val message: String) : StudentsUiState
-}
+// PREDVIDI (Lab 8, Dio 1): Airplane mode, potpuno zatvorim aplikaciju i opet otvorim Students.
+// Vidim poruku "No internet or the server is not responding." i dugme Try again, a listu NE.
+// Razlog: podaci iz API-ja se čuvaju samo u memoriji ViewModela. Kad se aplikacija zatvori,
+// ViewModel nestane, a bez interneta nema odakle da se učita ništa novo.
 
-// PREDVIDI: kad bismo hvatali samo IOException, a JSON na GitHubu je pokvaren, stigao bi
-// SerializationException koji niko ne hvata. Izuzetak bi izašao iz viewModelScope.launch
-// i aplikacija bi PALA (crash), umjesto da prikaže poruku.
-class StudentsViewModel(
-    private val api: StudentsApi = Network.api
-) : ViewModel() {
+// PREDVIDI (Zadatak 8): Airplane mode + potpuno zatvaranje + ponovo otvaranje Students: lista
+// se vidi iz baze, a iznad nje crvena poruka "Offline. Showing saved students.". Slike se vide
+// samo ako ih je Coil već imao u kešu; inače umjesto njih crveni krug.
 
-    private val _uiState = MutableStateFlow<StudentsUiState>(StudentsUiState.Loading)
-    val uiState: StateFlow<StudentsUiState> = _uiState.asStateFlow()
+// Dio 5 koristi ovo za sortiranje
+enum class SortOrder { NAME, INDEX }
+
+data class StudentsUiState(
+    val students: List<StudentDto> = emptyList(),
+    val sort: SortOrder = SortOrder.NAME,     // Dio 5
+    val lastSync: Long? = null,               // Dio 5
+    val refreshing: Boolean = false,
+    val error: String? = null
+)
+
+private data class RefreshStatus(val refreshing: Boolean = false, val error: String? = null)
+
+class StudentsViewModel(private val repository: StudentsRepository) : ViewModel() {
+
+    private val status = MutableStateFlow(RefreshStatus())
+
+    // Baza je jedini izvor liste; status osvježavanja se spaja sa njom
+    val uiState: StateFlow<StudentsUiState> =
+        combine(repository.students, status) { students, st ->
+            StudentsUiState(
+                students = students,
+                refreshing = st.refreshing,
+                error = st.error
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StudentsUiState())
 
     init {
-        Log.d("Lab7", "StudentsViewModel created")
-        load()
+        Log.d("Lab8", "StudentsViewModel created")
+        refresh()
     }
 
-    fun load() {
-        _uiState.value = StudentsUiState.Loading
+    fun refresh() {
+        status.value = RefreshStatus(refreshing = true)
         viewModelScope.launch {
             try {
-                val students = api.getStudents()
-                _uiState.value = StudentsUiState.Success(students)
-                Log.d("Lab7", "Loaded ${students.size} students")
+                repository.refresh()
+                status.value = RefreshStatus()
             } catch (e: IOException) {
-                Log.e("Lab7", "Network error (IOException)", e)
-                _uiState.value = StudentsUiState.Error("No internet or the server is not responding.")
+                Log.e("Lab8", "Network error (IOException)", e)
+                status.value = RefreshStatus(error = "Offline. Showing saved students.")
             } catch (e: HttpException) {
-                Log.e("Lab7", "HTTP error ${e.code()}", e)
-                _uiState.value = StudentsUiState.Error("The server returned an error (${e.code()}). The file may not exist.")
+                Log.e("Lab8", "HTTP error ${e.code()}", e)
+                status.value = RefreshStatus(error = "Server error (${e.code()}). Showing saved students.")
             } catch (e: SerializationException) {
-                Log.e("Lab7", "Bad JSON (SerializationException)", e)
-                _uiState.value = StudentsUiState.Error("The server sent data in an unexpected format.")
+                Log.e("Lab8", "Bad JSON (SerializationException)", e)
+                status.value = RefreshStatus(error = "Unexpected data from the server. Showing saved students.")
             }
         }
     }
 
     override fun onCleared() {
-        Log.d("Lab7", "StudentsViewModel cleared")
+        Log.d("Lab8", "StudentsViewModel cleared")
     }
 }
