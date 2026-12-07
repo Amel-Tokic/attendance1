@@ -1,5 +1,10 @@
 package ba.untz.attendance1
 
+// PREDVIDI (Lab 8, Dio 1): Airplane mode, potpuno zatvorim aplikaciju i opet otvorim Students.
+// Vidim poruku "No internet or the server is not responding." i dugme Try again, a listu NE.
+// Razlog: podaci iz API-ja se čuvaju samo u memoriji ViewModela. Kad se aplikacija zatvori,
+// ViewModel nestane, a bez interneta nema odakle da se učita ništa novo.
+
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
