@@ -13,37 +13,34 @@ import kotlinx.serialization.SerializationException
 import retrofit2.HttpException
 import java.io.IOException
 
-// PREDVIDI (Lab 8, Dio 1): Airplane mode, potpuno zatvorim aplikaciju i opet otvorim Students.
-// Vidim poruku "No internet or the server is not responding." i dugme Try again, a listu NE.
-// Razlog: podaci iz API-ja se čuvaju samo u memoriji ViewModela. Kad se aplikacija zatvori,
-// ViewModel nestane, a bez interneta nema odakle da se učita ništa novo.
-
-// PREDVIDI (Zadatak 8): Airplane mode + potpuno zatvaranje + ponovo otvaranje Students: lista
-// se vidi iz baze, a iznad nje crvena poruka "Offline. Showing saved students.". Slike se vide
-// samo ako ih je Coil već imao u kešu; inače umjesto njih crveni krug.
-
-// Dio 5 koristi ovo za sortiranje
-enum class SortOrder { NAME, INDEX }
-
 data class StudentsUiState(
     val students: List<StudentDto> = emptyList(),
-    val sort: SortOrder = SortOrder.NAME,     // Dio 5
-    val lastSync: Long? = null,               // Dio 5
+    val sort: SortOrder = SortOrder.NAME,
+    val lastSync: Long? = null,
     val refreshing: Boolean = false,
     val error: String? = null
 )
 
 private data class RefreshStatus(val refreshing: Boolean = false, val error: String? = null)
 
-class StudentsViewModel(private val repository: StudentsRepository) : ViewModel() {
+class StudentsViewModel(
+    private val repository: StudentsRepository,
+    private val settings: SettingsRepository
+) : ViewModel() {
 
     private val status = MutableStateFlow(RefreshStatus())
 
-    // Baza je jedini izvor liste; status osvježavanja se spaja sa njom
+    // Tri izvora: lista iz baze, postavke iz DataStore-a i status osvježavanja
     val uiState: StateFlow<StudentsUiState> =
-        combine(repository.students, status) { students, st ->
+        combine(repository.students, settings.settings, status) { students, s, st ->
+            val sorted = when (s.sort) {
+                SortOrder.NAME -> students.sortedBy { it.name }
+                SortOrder.INDEX -> students.sortedBy { it.index }
+            }
             StudentsUiState(
-                students = students,
+                students = sorted,
+                sort = s.sort,
+                lastSync = s.lastSync,
                 refreshing = st.refreshing,
                 error = st.error
             )
@@ -59,6 +56,7 @@ class StudentsViewModel(private val repository: StudentsRepository) : ViewModel(
         viewModelScope.launch {
             try {
                 repository.refresh()
+                settings.setLastSync(System.currentTimeMillis())
                 status.value = RefreshStatus()
             } catch (e: IOException) {
                 Log.e("Lab8", "Network error (IOException)", e)
@@ -71,6 +69,10 @@ class StudentsViewModel(private val repository: StudentsRepository) : ViewModel(
                 status.value = RefreshStatus(error = "Unexpected data from the server. Showing saved students.")
             }
         }
+    }
+
+    fun setSort(sort: SortOrder) {
+        viewModelScope.launch { settings.setSort(sort) }
     }
 
     override fun onCleared() {
