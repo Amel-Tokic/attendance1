@@ -8,6 +8,7 @@ import retrofit2.http.GET
 
 // Putanja do fajla, relativno na BASE_URL. U Dijelu 5 mijenjate samo ovo.
 const val STUDENTS_PATH = "api/students.json"
+private const val BASE_URL = "https://raw.githubusercontent.com/Amel-Tokic/rmas-api/main/"
 val json = Json { ignoreUnknownKeys = true }
 interface StudentsApi {
     @GET(STUDENTS_PATH)
