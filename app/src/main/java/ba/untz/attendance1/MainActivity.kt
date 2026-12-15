@@ -117,6 +117,8 @@ data class LectureDetail(val lectureId: String) : NavKey
 @Serializable
 data object Students : NavKey
 
+@Serializable
+data object Live : NavKey
 @Composable
 fun AppNavigation(modifier: Modifier = Modifier) {
     val backStack = rememberNavBackStack(LectureList)
@@ -135,13 +137,15 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                 LectureListScreen(
                     lectures = sampleLectures,
                     onOpen = { id -> backStack.add(LectureDetail(id)) },
-                    onStudents = { backStack.add(Students) }
+                    onStudents = { backStack.add(Students) },
+                    onLive = { backStack.add(Live) }
                 )
             }
             entry<LectureDetail> { key ->
                 ProfessorRoute(lectureId = key.lectureId)   // Zadatak 4
             }
-            entry<Students> { StudentsRoute() }              // Lab 7, Zadatak 11
+            entry<Students> { StudentsRoute() }
+            entry<Live> { LiveRoute() }
         }
     )
 }
@@ -151,6 +155,7 @@ fun LectureListScreen(
     lectures: List<Lecture>,
     onOpen: (String) -> Unit,
     onStudents: () -> Unit,
+    onLive: () ->  Unit,
     modifier: Modifier = Modifier
 ) {
 
@@ -161,6 +166,9 @@ fun LectureListScreen(
         Text(text = "RMAS · Lectures", style = MaterialTheme.typography.titleLarge)
         OutlinedButton(onClick = onStudents) {
             Text(text = "Students")
+        }
+        OutlinedButton(onClick = onLive) {
+            Text(text = "Live check-in")
         }
         lectures.forEach { lecture ->
             Card(modifier = Modifier.fillMaxWidth().clickable { onOpen(lecture.id) }) {

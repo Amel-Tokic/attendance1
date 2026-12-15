@@ -10,4 +10,6 @@ class AppContainer(context: Context) {
     private val database = AppDatabase.get(context)
     val settingsRepository = SettingsRepository(context.settingsDataStore)
     val studentsRepository = StudentsRepository(Network.api, database.studentDao())
+    val liveRepository: LiveRepository = FakeLiveRepository()
 }
+
