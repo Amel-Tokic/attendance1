@@ -44,16 +44,9 @@ fun lastSyncLabel(time: Long?): String =
     if (time == null) "Never synced"
     else "Last sync: " + SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(Date(time))
 
-// Ruta sastavlja ViewModel od mreže, baze i postavki
 @Composable
 fun StudentsRoute(modifier: Modifier = Modifier) {
-    val context = LocalContext.current.applicationContext   // ne Activity: ViewModel živi duže
-    val vm: StudentsViewModel = viewModel {
-        StudentsViewModel(
-            repository = StudentsRepository(Network.api, AppDatabase.get(context).studentDao()),
-            settings = SettingsRepository(context.settingsDataStore)
-        )
-    }
+    val vm: StudentsViewModel = viewModel(factory = StudentsViewModel.Factory)
     val state by vm.uiState.collectAsStateWithLifecycle()
     StudentsScreen(
         state = state,
@@ -62,7 +55,6 @@ fun StudentsRoute(modifier: Modifier = Modifier) {
         modifier = modifier
     )
 }
-
 // Stateless ekran
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

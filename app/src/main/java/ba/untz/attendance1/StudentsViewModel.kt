@@ -12,6 +12,10 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
 import retrofit2.HttpException
 import java.io.IOException
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 
 data class StudentsUiState(
     val students: List<StudentDto> = emptyList(),
@@ -77,5 +81,14 @@ class StudentsViewModel(
 
     override fun onCleared() {
         Log.d("Lab8", "StudentsViewModel cleared")
+    }
+
+    companion object {
+        val Factory: ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                val app = this[APPLICATION_KEY] as AttendanceApplication
+                StudentsViewModel(app.container.studentsRepository, app.container.settingsRepository)
+            }
+        }
     }
 }
