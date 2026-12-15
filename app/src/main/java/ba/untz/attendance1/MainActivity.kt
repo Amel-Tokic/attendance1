@@ -63,6 +63,8 @@ import kotlinx.serialization.Serializable
 import ba.untz.attendance1.ui.theme.Attendance1Theme
 import kotlin.math.roundToInt
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
+
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -71,8 +73,34 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             Attendance1Theme {
+                val authViewModel: AuthViewModel = viewModel(factory = AuthViewModel.Factory)
+                val authState by authViewModel.uiState.collectAsStateWithLifecycle()
+
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    AppNavigation(modifier = Modifier.padding(innerPadding))
+                    if (authState.email == null) {
+                        LoginScreen(
+                            state = authState,
+                            onSignIn = authViewModel::signIn,
+                            onRegister = authViewModel::register,
+                            modifier = Modifier.padding(innerPadding)
+                        )
+                    } else {
+                        Column(modifier = Modifier.padding(innerPadding)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(text = authState.email ?: "")
+                                TextButton(onClick = authViewModel::signOut) {
+                                    Text("Sign out")
+                                }
+                            }
+                            AppNavigation(modifier = Modifier.weight(1f))
+                        }
+                    }
                 }
             }
         }

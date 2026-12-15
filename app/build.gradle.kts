@@ -74,9 +74,12 @@ dependencies {
     ksp("androidx.room3:room3-compiler:3.0.3")
     implementation("androidx.sqlite:sqlite-bundled:2.7.1")
 
-// Lab 8: DataStore (male postavke)
+    // Lab 8: DataStore (male postavke)
     implementation("androidx.datastore:datastore-preferences:1.3.0")
 
+    // Lab 9: Firebase (Auth + Firestore) i await() za Task
     implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
-    implementation("com.google.firebase:firebase-analytics")
+    implementation("com.google.firebase:firebase-auth")
+    implementation("com.google.firebase:firebase-firestore")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
 }
